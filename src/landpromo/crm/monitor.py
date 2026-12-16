@@ -129,6 +129,12 @@ def check_council(crm: CRM, council, session: requests.Session | None = None,
     try:
         resp = session.get(url, timeout=30, headers={"User-Agent": USER_AGENT})
         resp.raise_for_status()
+    except requests.HTTPError as e:
+        code = e.response.status_code if e.response is not None else "?"
+        status = (f"site blocks automated checks (HTTP {code}); check by hand" if code in (401, 403, 429)
+                  else f"fetch failed: HTTP {code}")
+        crm.record_check(council["id"], status)
+        return status
     except requests.RequestException as e:
         status = f"fetch failed: {e.__class__.__name__}"
         crm.record_check(council["id"], status)

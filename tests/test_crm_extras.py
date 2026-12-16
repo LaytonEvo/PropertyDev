@@ -175,3 +175,19 @@ def test_exports(client):
     assert client.get("/export").status_code == 200
     for url in ["/", "/letters"]:
         assert client.get(url).status_code == 200
+
+
+def test_blocked_site_reported_plainly():
+    import requests as rq
+
+    class Blocked:
+        def get(self, url, timeout, headers):
+            resp = rq.Response()
+            resp.status_code = 403
+            raise rq.HTTPError(response=resp)
+
+    crm = CRM(":memory:")
+    cid = crm.councils()[0]["id"]
+    crm.update_council(cid, {"watch_url": "https://x"})
+    status = monitor.check_council(crm, crm.council(cid), Blocked())
+    assert "blocks automated checks" in status and "check by hand" in crm.council(cid)["last_status"]
