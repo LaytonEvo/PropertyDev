@@ -77,6 +77,6 @@ LandInsight £2.5–4k · Land Registry per-title £0.5–1.5k · Claude API abo
 
 ## Open questions for the founders
 
-1. Plan-led (Local Plan allocation) or speculative (tilted-balance applications) as the primary route? The answer changes the monitor's priorities and the economics timeline.
+1. Plan-led (Local Plan allocation) or application-led (where the council has no 5-year land supply) as the primary route? AC's research (Dec 2026) proposes a mix by council and site, and notes the August 2026 NPPF replaced the old "tilted balance" with an unmet-need policy for sites well related to settlements. The answer changes the monitor's priorities and the economics timeline.
 2. Who owns the build hours (James / Joems / Luke)? What is their equity or payment arrangement?
 3. The placeholder values in `scenarios/*.toml` need replacing with figures from a local agent before any number from the model is quoted.

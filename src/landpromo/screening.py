@@ -273,7 +273,7 @@ def render_markdown(
     if inp.economics:
         e = inp.economics
         lines += [
-            "## Economics (indicative, placeholder values)",
+            "## Economics (indicative, unverified values)",
             "",
             "| Measure | Value |",
             "|---|---|",
