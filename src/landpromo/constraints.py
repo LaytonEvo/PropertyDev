@@ -37,10 +37,11 @@ DATASETS: dict[str, tuple[Severity, Severity, str]] = {
     "green-belt": ("major", "major", "Green Belt (check grey belt)"),
     "national-park": ("major", "major", "National Park"),
     "area-of-outstanding-natural-beauty": ("major", "major", "National Landscape (AONB)"),
-    "conservation-area": ("moderate", "moderate", "Conservation area"),
-    "listed-building-outline": ("moderate", "moderate", "Listed building"),
-    "listed-building": ("moderate", "moderate", "Listed building"),
-    "park-and-garden": ("moderate", "moderate", "Registered park and garden"),
+    # Heritage on the site itself: amber for planner review (AC, s7: "noted only" too weak)
+    "conservation-area": ("major", "major", "Conservation area"),
+    "listed-building-outline": ("major", "major", "Listed building"),
+    "listed-building": ("major", "major", "Listed building"),
+    "park-and-garden": ("major", "major", "Registered park and garden"),
     "tree-preservation-zone": ("moderate", "moderate", "Tree preservation order area"),
     "article-4-direction-area": ("info", "info", "Article 4 direction"),
     "brownfield-land": ("info", "info", "Brownfield land register"),
@@ -86,11 +87,9 @@ class LocalLayer:
         out = []
         for g, props in self.load()._geoms:
             if g.intersects(geom):
-                out.append(
-                    ConstraintHit(
-                        self.name, self.label, sev, str(props.get(self.name_field, "")), ""
-                    )
-                )
+                # Long Natural England labels: "Solent: Includes ..." -> "Solent"
+                name = str(props.get(self.name_field, "")).split(":")[0].strip()
+                out.append(ConstraintHit(self.name, self.label, sev, name, ""))
         return out
 
 
@@ -176,8 +175,8 @@ def _flood_severity(entity: dict, land_use: str) -> tuple[Severity, str]:
     level = str(entity.get("flood-risk-level", "")).strip()
     if level == "3":
         return "major", "Flood Zone 3"
-    if level == "2":
-        return ("moderate" if land_use == "residential" else "info"), "Flood Zone 2"
+    if level == "2":  # needs a site flood risk assessment (AC, s7)
+        return "major", "Flood Zone 2"
     return "info", f"Flood risk zone {level}".strip()
 
 
@@ -209,7 +208,9 @@ def lookup_constraints(
                 if nearby and ds in ("local-planning-authority", "brownfield-land"):
                     continue
                 if nearby and sev in ("fatal", "major"):
-                    sev = "moderate"  # setting or impact issue, not an on-site designation
+                    # Setting or impact-pathway issue for a specialist. 100 m is a search
+                    # distance, not a clearance distance.
+                    sev = "moderate"
             else:
                 continue
             hits.append(

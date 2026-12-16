@@ -1,0 +1,34 @@
+# North/East Dorset (Stour valley) residential site: outside mapped nutrient catchments.
+# Same as residential-3ac.toml except where marked. Labels: A/P/U/Q as in that file.
+
+[site]
+gross_acres = 3.0
+land_use = "residential"
+net_developable_ratio = 0.65
+density_dph = 30.0
+affordable_pct = 0.35               # U; Q: Dorset policy and viability
+value_per_market_plot = 86000       # A: low end of Dorset asking prices (Pimperne/Shaftesbury, small
+                                    #    all-market sites; larger schemes with affordable housing may be lower)
+value_per_affordable_plot = 15000   # U
+s106_per_dwelling = 10000           # U; Q
+cil_per_market_dwelling = 0         # Q: Dorset CIL schedule
+nutrient_cost_per_dwelling = 0      # Outside mapped catchments at settlement level; confirm drainage
+                                    # pathway and treatment works per site
+# bng_offsite_units                 # Q: not priced
+bng_unit_cost = 28000               # P
+existing_use_value_per_acre = 10000 # P
+
+[terms]
+promoter_share = 0.20
+split_basis = "net_proceeds"
+sale_cost_pct = 0.02
+landowner_legal_fees = 7500
+
+[planning]
+application_cost = 45000
+p_consent_first = 0.55
+appeal_on_refusal = true
+appeal_cost = 40000
+p_appeal_success = 0.45
+years_to_sale = 3.5                 # application-led route suggested for Dorset (2.53-yr land supply)
+extra_years_if_appeal = 1.5

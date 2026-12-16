@@ -12,10 +12,13 @@ def test_shortlist_tiers(tmp_path):
     p = tmp_path / "nn.geojson"
     p.write_text(json.dumps(fc))
     layer = c.LocalLayer("nutrient_catchments", "Nutrient", p, {"residential": "major"})
+    fc["features"][0]["properties"]["name"] = "Solent: Includes Chichester and Langstone Harbours"
+    p.write_text(json.dumps(fc))
     rows = [sl.Settlement("Romsey", "TVBC", 50.989, -1.497), sl.Settlement("Shaftesbury", "Dorset", 51.005, -2.198)]
     results = sl.shortlist(rows, [layer])
     tiers = {r.settlement.name: r.tier for r in results}
-    assert tiers == {"Shaftesbury": "Residential tier 1", "Romsey": "Industrial only (nutrient catchment)"}
+    assert tiers == {"Shaftesbury": "Residential tier 1", "Romsey": sl.TIER_NUTRIENT}
+    assert [r.nutrients for r in results] == ["-", "nitrogen"]
     assert results[0].settlement.name == "Shaftesbury"
     assert "Solent" in sl.render_markdown(results, True)
 

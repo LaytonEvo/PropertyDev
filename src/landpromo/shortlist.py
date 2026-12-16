@@ -15,6 +15,24 @@ from shapely.geometry import Point
 from .constraints import ConstraintHit, LocalLayer, PlanningDataClient, lookup_constraints
 
 
+TIER_NUTRIENT = "Housing needs priced nutrient mitigation"
+
+# Nutrient to budget per catchment (AC's desktop summary, 19 Nov 2026). Itchen overlaps Solent,
+# so a site in both needs nitrogen and phosphorus.
+NUTRIENTS = {
+    "Poole Harbour": "nitrogen",
+    "Solent": "nitrogen",
+    "Itchen": "phosphorus",
+    "River Avon": "phosphorus",
+    "River Axe": "phosphorus",
+    "Chesil": "nitrogen + phosphorus",
+    "Somerset Levels": "phosphorus",
+    "Tone": "phosphorus",
+    "Parrett": "phosphorus",
+    "Brue": "phosphorus",
+}
+
+
 @dataclass
 class Settlement:
     name: str
@@ -34,9 +52,18 @@ class SettlementResult:
         return [h.name or h.label for h in self.hits if h.source.startswith("nutrient")]
 
     @property
+    def nutrients(self) -> str:
+        found = []
+        for c in self.nutrient_catchments:
+            for key, nutrient in NUTRIENTS.items():
+                if key in c and nutrient not in found:
+                    found.append(nutrient)
+        return " + ".join(found) or ("check" if self.nutrient_catchments else "-")
+
+    @property
     def tier(self) -> str:
         if self.nutrient_catchments:
-            return "Industrial only (nutrient catchment)"
+            return TIER_NUTRIENT
         if any(h.severity in ("fatal", "major") for h in self.hits):
             return "Residential tier 2 (designation at centre)"
         return "Residential tier 1"
@@ -67,7 +94,7 @@ def shortlist(
             Point(s.lon, s.lat), "residential", client=client, local_layers=local_layers, buffer_m=0
         )
         results.append(SettlementResult(s, hits))
-    order = {"Residential tier 1": 0, "Residential tier 2 (designation at centre)": 1}
+    order = {"Residential tier 1": 0, "Residential tier 2 (designation at centre)": 1}  # nutrient tier last
     return sorted(results, key=lambda r: (order.get(r.tier, 2), r.settlement.authority))
 
 
@@ -83,8 +110,8 @@ def render_markdown(results: list[SettlementResult], has_nutrient_layer: bool) -
     for r in results:
         counts[r.tier] = counts.get(r.tier, 0) + 1
     lines += [f"- **{k}**: {v}" for k, v in counts.items()] + [""]
-    lines += ["| Settlement | Authority | Tier | Nutrient catchment | Other designations | Notes |",
-              "|---|---|---|---|---|---|"]
+    lines += ["| Settlement | Authority | Tier | Nutrient catchment | Nutrient to budget | Other designations | Notes |",
+              "|---|---|---|---|---|---|---|"]
     for r in results:
         other = ", ".join(
             h.label for h in r.hits
@@ -92,7 +119,9 @@ def render_markdown(results: list[SettlementResult], has_nutrient_layer: bool) -
         )
         lines.append(
             f"| {r.settlement.name} | {r.settlement.authority} | {r.tier} | "
-            f"{', '.join(r.nutrient_catchments) or '-'} | {other or '-'} | {r.settlement.notes} |"
+            f"{', '.join(r.nutrient_catchments) or '-'} | {r.nutrients} | {other or '-'} | {r.settlement.notes} |"
         )
-    lines += ["", "*Checked at the settlement centre point only. Edge sites can fall either side of a catchment boundary; screen each site individually.*"]
+    lines += ["", "*Checked at the settlement centre point only, against Natural England's mapped catchments. "
+              "Edge sites can fall either side of a boundary, and the drainage pathway and wastewater "
+              "treatment works decide what applies: screen each site individually.*"]
     return "\n".join(lines)

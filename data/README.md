@@ -3,8 +3,16 @@
 ## settlements.csv
 Candidate settlements for `landpromo shortlist`. Coordinates are approximate town centres; correct them and add or remove rows as the target list firms up. Fleet and Chippenham are flagged because Business Plan §3.2 lists them although they sit outside the stated geography.
 
-## layers/ (not committed)
+## layers/
 Local GeoJSON layers in WGS84 (EPSG:4326), configured in `layers.toml`.
+
+`nutrient_catchments.geojson` is committed: Natural England's *Nutrient Neutrality Catchments (England)*, downloaded 16 Dec 2026 from its open data feature service (layer last edited April 2026), lightly simplified. © Natural England, Open Government Licence. To refresh it:
+
+```bash
+curl -o data/layers/nutrient_catchments.geojson "https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/Nutrient_Neutrality_Catchments_England/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson&geometryPrecision=5&maxAllowableOffset=0.0005"
+```
+
+Other layers stay uncommitted.
 
 | File | What | Where to get it |
 |---|---|---|

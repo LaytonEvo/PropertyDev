@@ -50,7 +50,8 @@ def test_draft_narrative_parses_structured_output():
     assert n.summary == ["a", "b", "c"]
     assert captured["model"] == "claude-opus-5-5"
     md = scr.render_markdown(inp, scr.rules_rating(inp), n)
-    assert "Desktop appraisal: Test" in md and "Expected profit" in md
+    assert "Desktop appraisal: Test" in md and "Expected (risk-weighted) profit" in md
+    assert "Not checked by the screen" in md and "ransom strips" in md
 
 
 def test_unchecked_sources_cap_at_amber():
@@ -66,3 +67,18 @@ def test_constraint_lines_group_repeats():
     lines = scr._constraint_lines(hits)
     assert lines[0].startswith("- [moderate] Listed building × 5, e.g. No 0; No 1; No 2")
     assert lines[1] == "- [moderate] SSSI: Marsh (nearby, not on site)"
+
+
+def test_nearby_and_unpriced_reasons():
+    e = econ.evaluate(*econ.load_scenario("scenarios/residential-3ac.toml"))  # nutrient/BNG unpriced
+    hits = [ConstraintHit("nutrient_catchments", "Nutrient", "major", "River Avon SAC"),
+            ConstraintHit("site-of-special-scientific-interest", "SSSI", "moderate", "Marsh",
+                          within_buffer_only=True)]
+    inp = scr.ScreeningInput("T", "residential", 3, 50.9, -1.5, hits, e,
+                             sources_checked=["planning.data.gov.uk", "nutrient_catchments"])
+    r = scr.rules_rating(inp)
+    text = " ".join(r.reasons)
+    assert r.rating == "AMBER"
+    assert "Near the site (not on it): SSSI" in text
+    assert "Nutrient mitigation not priced (River Avon SAC)" in text
+    assert "biodiversity net gain cost not included" in text

@@ -35,6 +35,31 @@ class ScreeningInput:
     sources_checked: list[str] = field(default_factory=list)  # e.g. planning.data.gov.uk, layer names
 
 
+# Designations that are fatal or major when on the site
+_SERIOUS_DATASETS = {
+    "site-of-special-scientific-interest", "special-area-of-conservation",
+    "special-protection-area", "ramsar", "ancient-woodland", "scheduled-monument",
+    "world-heritage-site", "green-belt", "national-park", "area-of-outstanding-natural-beauty",
+    "conservation-area", "listed-building", "listed-building-outline", "park-and-garden",
+}
+
+# Checks the screen cannot automate (AC, expert-input list s7). Shown on every appraisal.
+DILIGENCE_CHECKS = [
+    "Legally deliverable highway access and visibility; ransom strips, title and covenants",
+    "Relationship to the settlement and walking access to services",
+    "Public rights of way",
+    "Landscape and heritage setting",
+    "Protected species and ecology survey seasons",
+    "Biodiversity net gain baseline, deliverability and management",
+    "Trees and root protection",
+    "Surface-water drainage and ground conditions",
+    "Utilities and wastewater treatment capacity",
+    "Contamination and abnormal costs",
+    "Neighbourhood plan policies",
+    "A credible builder market for the eventual consent",
+]
+
+
 @dataclass
 class RulesResult:
     rating: Rating
@@ -55,17 +80,33 @@ def rules_rating(
         reasons += [f"Fatal on-site constraint: {c.label}" for c in fatal]
     if major:
         rating = "RED" if rating == "RED" else "AMBER"
-        reasons += [f"Major constraint: {c.label}" for c in major]
+        seen = []
+        for c in major:
+            if c.label not in seen:
+                seen.append(c.label)
+        reasons += [f"Needs planner review: {label} on site" for label in seen]
+    nearby = sorted({c.label for c in inp.constraints
+                     if c.within_buffer_only and c.source in _SERIOUS_DATASETS})
+    if nearby:
+        reasons.append("Near the site (not on it): " + ", ".join(nearby)
+                       + ". Needs a specialist view of impact; distance alone does not clear it.")
     if inp.economics is not None:
         ev = inp.economics.expected_profit
         if ev <= 0:
             rating = "RED"
-            reasons.append(f"Expected profit is negative (£{ev:,.0f})")
+            reasons.append(f"Expected (risk-weighted) profit is negative (£{ev:,.0f})")
         elif ev < target_expected_profit:
             rating = "RED" if rating == "RED" else "AMBER"
             reasons.append(
-                f"Expected profit £{ev:,.0f} is below the £{target_expected_profit:,.0f} target"
+                f"Expected (risk-weighted) profit £{ev:,.0f} is below the "
+                f"£{target_expected_profit:,.0f} target"
             )
+        catchments = [c.name or c.label for c in on_site if c.source.startswith("nutrient")]
+        if catchments and "nutrient mitigation" in inp.economics.unpriced:
+            reasons.append("Nutrient mitigation not priced (" + ", ".join(catchments)
+                           + "): needs a site nutrient budget and a mitigation quote")
+        if "off-site biodiversity units" in inp.economics.unpriced:
+            reasons.append("Off-site biodiversity net gain cost not included (needs the metric)")
     missing = []
     if "planning.data.gov.uk" not in inp.sources_checked:
         missing.append("national designations and flood zones (planning.data.gov.uk)")
@@ -106,11 +147,16 @@ assuming. The rating comes from fixed rules; explain it in plain English. If \
 the facts suggest the rules have the rating wrong, set agrees_with_rules_rating \
 to false and explain why, but do not change the rating.
 
-Keep in mind: nutrient neutrality (Solent, Poole Harbour, River Avon) affects \
-overnight accommodation, not most employment uses; 10% biodiversity net gain \
-is mandatory; schemes of 10+ dwellings are major development and trigger \
-affordable housing. Economics figures are model outputs built on placeholder \
-values unless stated otherwise; treat them as indicative.
+Keep in mind: nutrient neutrality (Solent, Poole Harbour, River Avon and \
+others) mainly affects overnight accommodation, but some commercial and \
+industrial uses also need assessment, and mitigation must match the site's \
+drainage pathway; being in a catchment means a priced mitigation route is \
+needed, not that housing is impossible. 10% biodiversity net gain is \
+mandatory. Schemes of 10+ dwellings are major development and trigger \
+affordable housing. A designation near but not on the site needs a specialist \
+view of its impact; distance alone does not clear it. Economics figures are \
+model outputs built on unverified values unless stated otherwise; treat them \
+as indicative, and treat any cost listed as unpriced as unknown, not zero.
 
 Write summary as exactly three short paragraphs: what the site is, why it has \
 this rating, and what would change the view."""
@@ -135,6 +181,7 @@ def _facts(inp: ScreeningInput, rules: RulesResult) -> dict:
         ],
         "economics": inp.economics.to_dict() if inp.economics else None,
         "rules_rating": rules.rating,
+        "unpriced_costs": inp.economics.unpriced if inp.economics else [],
         "rules_reasons": rules.reasons,
         "sources_checked": inp.sources_checked,
         "notes_from_founder": inp.notes,
@@ -232,11 +279,12 @@ def render_markdown(
             "|---|---|",
             f"| Dwellings | {e.dwellings} |",
             f"| Gross land value with consent | £{e.gross_land_value:,.0f} |",
-            f"| Expected profit to promoter | £{e.expected_profit:,.0f} |",
+            f"| Expected (risk-weighted) profit to promoter | £{e.expected_profit:,.0f} |",
             f"| Expected spend | £{e.expected_costs:,.0f} |",
             f"| Peak exposure | £{e.peak_exposure:,.0f} |",
             f"| Rough annual return | {e.annualised_return:.0%} |",
             "",
+            *([f"Not priced (unknown, not zero): {', '.join(e.unpriced)}", ""] if e.unpriced else []),
             "| Outcome | Probability | Profit |",
             "|---|---|---|",
             *[f"| {o.name} | {o.probability:.0%} | £{o.profit:,.0f} |" for o in e.outcomes],
@@ -250,4 +298,7 @@ def render_markdown(
         ]:
             lines += [f"## {title}", "", *[f"- {i}" for i in items], ""]
         lines += ["## Suggested next action", "", narrative.suggested_next_action, ""]
+    lines += ["## Not checked by the screen", "",
+              "The rating is triage only. These need a planner, specialist or site visit:", "",
+              *[f"- [ ] {c}" for c in DILIGENCE_CHECKS], ""]
     return "\n".join(lines)

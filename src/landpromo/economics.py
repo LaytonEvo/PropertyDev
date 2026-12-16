@@ -1,7 +1,9 @@
 """Site economics for a promotion agreement, including refusal and appeal risk.
 
-All money values are GBP. Default values are placeholders: confirm them with a
-local agent before relying on any output.
+All money values are GBP. Default values are unverified assumptions unless a
+scenario file says otherwise: confirm them with a local agent before relying on
+any output. A cost left as None is "not priced": it counts as zero in the sums
+but is listed in `unpriced`, so an unknown is never mistaken for a nil cost.
 """
 
 from __future__ import annotations
@@ -27,11 +29,13 @@ class Site:
     # Residential
     density_dph: float = 30.0  # dwellings per net developable hectare
     affordable_pct: float = 0.35
-    value_per_market_plot: float = 75_000  # PLACEHOLDER: serviced-equivalent land value
-    value_per_affordable_plot: float = 15_000  # PLACEHOLDER
-    s106_cil_per_dwelling: float = 10_000  # PLACEHOLDER: contributions borne by buyer
-    nutrient_cost_per_dwelling: float = 0.0  # set when inside a nutrient catchment
-    bng_cost_total: float = 0.0  # off-site biodiversity units, if needed
+    value_per_market_plot: float = 75_000  # UNVERIFIED: land value per market plot with outline consent
+    value_per_affordable_plot: float = 15_000  # UNVERIFIED: can be nil, site by site
+    s106_per_dwelling: float = 10_000  # UNVERIFIED: Section 106 per home (all homes)
+    cil_per_market_dwelling: float = 0.0  # CIL per market home (affordable homes get relief)
+    nutrient_cost_per_dwelling: float | None = None  # None = not priced (needs site calculation)
+    bng_offsite_units: float | None = None  # None = not priced (needs metric + quote)
+    bng_unit_cost: float = 28_000  # midpoint of AC's £23.5-33.4k southern-England proxy
     # Industrial
     value_per_net_acre: float = 400_000  # PLACEHOLDER: consented employment land
 
@@ -56,9 +60,20 @@ class Site:
             value = (
                 market * self.value_per_market_plot
                 + affordable * self.value_per_affordable_plot
-                - n * (self.s106_cil_per_dwelling + self.nutrient_cost_per_dwelling)
+                - n * (self.s106_per_dwelling + (self.nutrient_cost_per_dwelling or 0))
+                - market * self.cil_per_market_dwelling
             )
-        return max(0.0, value - self.bng_cost_total)
+        bng = (self.bng_offsite_units or 0) * self.bng_unit_cost
+        return max(0.0, value - bng)
+
+    def unpriced(self) -> list[str]:
+        """Costs that are unknown rather than zero."""
+        out = []
+        if self.land_use == "residential" and self.nutrient_cost_per_dwelling is None:
+            out.append("nutrient mitigation")
+        if self.bng_offsite_units is None:
+            out.append("off-site biodiversity units")
+        return out
 
     def existing_use_value(self) -> float:
         return self.gross_acres * self.existing_use_value_per_acre
@@ -66,10 +81,12 @@ class Site:
 
 @dataclass
 class DealTerms:
-    promoter_share: float = 0.25
+    promoter_share: float = 0.20  # published guidance: 15-25% of net proceeds, 20% midpoint
     split_basis: SplitBasis = "net_proceeds"
-    sale_cost_pct: float = 0.02  # agent and legal fees on disposal
-    landowner_legal_fees: float = 7_500  # usually paid by promoter, recoverable
+    sale_cost_pct: float = 0.02  # UNVERIFIED: agent and legal fees on disposal
+    landowner_legal_fees: float = 7_500  # UNQUOTED allowance; usually paid by promoter, recoverable
+    priority_return_pct: float = 0.0  # one-off return on recovered at-risk costs, before the split
+    landowner_minimum: float = 0.0  # floor on the landowner's net receipt
 
 
 @dataclass
@@ -102,6 +119,7 @@ class EconomicsResult:
     gross_land_value: float
     existing_use_value: float
     outcomes: list[Outcome] = field(default_factory=list)
+    unpriced: list[str] = field(default_factory=list)
 
     @property
     def expected_profit(self) -> float:
@@ -140,21 +158,48 @@ class EconomicsResult:
             "expected_years": round(self.expected_years, 1),
             "annualised_return": round(self.annualised_return, 3),
             "outcomes": [asdict(o) | {"profit": round(o.profit)} for o in self.outcomes],
+            "unpriced_costs": self.unpriced,
         }
 
 
-def promoter_receipt_on_sale(site: Site, terms: DealTerms, costs: float) -> float:
-    """What the promoter receives if the site sells with consent.
+def sale_waterfall(site: Site, terms: DealTerms, costs: float) -> dict[str, float]:
+    """How sale proceeds are shared if the site sells with consent.
 
-    Costs are recovered first from proceeds after sale costs, then the remainder is
-    split. On an "uplift" basis the landowner keeps existing use value before the split.
+    Order (an assumption until the solicitor settles it, see expert-input list s5):
+    1. sale costs come off the price;
+    2. the promoter recovers its at-risk costs;
+    3. the promoter takes any priority return on those costs;
+    4. on an "uplift" basis the landowner keeps existing use value first;
+    5. the rest is split;
+    6. if the landowner would get less than their minimum, the promoter's
+       split share gives way first, then the priority return. Cost recovery
+       is never reduced.
     """
     proceeds = site.gross_land_value() * (1 - terms.sale_cost_pct)
     recovered = min(costs, proceeds)
-    distributable = proceeds - recovered
+    remaining = proceeds - recovered
+    priority = min(remaining, terms.priority_return_pct * recovered)
+    remaining -= priority
     if terms.split_basis == "uplift":
-        distributable = max(0.0, distributable - site.existing_use_value())
-    return recovered + terms.promoter_share * distributable
+        remaining = max(0.0, remaining - site.existing_use_value())
+    split = terms.promoter_share * remaining
+    landowner = proceeds - recovered - priority - split
+    shortfall = max(0.0, terms.landowner_minimum - landowner)
+    if shortfall:
+        cut = min(shortfall, split)
+        split -= cut
+        shortfall -= cut
+        cut = min(shortfall, priority)
+        priority -= cut
+        landowner = proceeds - recovered - priority - split
+    return {"proceeds": proceeds, "cost_recovery": recovered, "priority_return": priority,
+            "promoter_split": split, "landowner": landowner,
+            "promoter_total": recovered + priority + split}
+
+
+def promoter_receipt_on_sale(site: Site, terms: DealTerms, costs: float) -> float:
+    """What the promoter receives in total if the site sells with consent."""
+    return sale_waterfall(site, terms, costs)["promoter_total"]
 
 
 def evaluate(site: Site, terms: DealTerms, plan: PlanningScenario) -> EconomicsResult:
@@ -190,6 +235,7 @@ def evaluate(site: Site, terms: DealTerms, plan: PlanningScenario) -> EconomicsR
         gross_land_value=site.gross_land_value(),
         existing_use_value=site.existing_use_value(),
         outcomes=outcomes,
+        unpriced=site.unpriced(),
     )
 
 
@@ -221,6 +267,9 @@ def min_viable_acres(
 
 def load_scenario(path: str | Path) -> tuple[Site, DealTerms, PlanningScenario]:
     data = tomllib.loads(Path(path).read_text())
+    site = data["site"]
+    if "s106_cil_per_dwelling" in site:  # older scenario files combined the two
+        site["s106_per_dwelling"] = site.pop("s106_cil_per_dwelling")
     return (
         Site(**data["site"]),
         DealTerms(**data.get("terms", {})),

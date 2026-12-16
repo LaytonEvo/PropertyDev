@@ -6,5 +6,6 @@ out/
 .env
 # Downloaded GIS layers (may be large or licence-restricted)
 data/layers/*.geojson
+!data/layers/nutrient_catchments.geojson
 # CRM database (personal data - never commit)
 data/*.sqlite3*

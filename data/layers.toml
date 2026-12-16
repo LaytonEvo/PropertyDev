@@ -4,8 +4,10 @@
 [layers.nutrient_catchments]
 label = "Nutrient neutrality catchment"
 path = "layers/nutrient_catchments.geojson"
-name_field = "name"
-severity = { residential = "major" }   # employment uses are generally unaffected
+name_field = "Label"
+# Housing: amber until a mitigation route is evidenced. Employment: flagged, not exempt
+# (Dorset guidance lists some commercial/industrial uses that need assessment).
+severity = { residential = "major", industrial = "moderate" }
 
 [layers.settlement_boundaries]
 label = "Inside settlement boundary"

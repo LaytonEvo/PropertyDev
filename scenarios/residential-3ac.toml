@@ -1,30 +1,35 @@
-# Example residential edge-of-settlement site.
-# EVERY value marked PLACEHOLDER must be replaced with local agent figures.
+# Generic residential edge-of-settlement site. Values are UNVERIFIED (U) unless labelled.
+# Evidence labels follow AC's research (expert-input list, 18 Nov / 16 Dec 2026):
+#   A = asking-price indication, P = screening proxy, U = unverified assumption, Q = needs a quote.
 
 [site]
 gross_acres = 3.0
 land_use = "residential"
-net_developable_ratio = 0.65        # open space, BNG, SuDS, access
-density_dph = 30.0
-affordable_pct = 0.35               # check the authority's policy (often 35-40% in Hampshire)
-value_per_market_plot = 75000       # PLACEHOLDER
-value_per_affordable_plot = 15000   # PLACEHOLDER
-s106_cil_per_dwelling = 10000       # PLACEHOLDER
-nutrient_cost_per_dwelling = 0      # set e.g. 3000-6000 if inside a catchment (PLACEHOLDER)
-bng_cost_total = 0
-existing_use_value_per_acre = 12000 # PLACEHOLDER
+net_developable_ratio = 0.65        # U: open space, BNG, SuDS, access (needs a sketch layout)
+density_dph = 30.0                  # U: ~7.9 homes per gross acre with the ratio above
+affordable_pct = 0.35               # U; Q: council policy differs (e.g. Test Valley tiers to 40%)
+value_per_market_plot = 75000       # U (Dorset asking prices suggest 86-136k, small-site sample)
+value_per_affordable_plot = 15000   # U: can be nil, site by site
+s106_per_dwelling = 10000           # U; Q: site calculation
+cil_per_market_dwelling = 0         # Q: check the council's CIL schedule and zone
+# nutrient_cost_per_dwelling        # Q: not priced; needs site nutrient budget + mitigation quote
+# bng_offsite_units                 # Q: not priced; needs biodiversity metric
+bng_unit_cost = 28000               # P: 23.5-33.4k southern-England broker band, Nov 2026
+existing_use_value_per_acre = 10000 # P: 8-12k/acre farmland screening range
 
 [terms]
-promoter_share = 0.25
-split_basis = "net_proceeds"        # or "uplift": landowner keeps existing use value first
-sale_cost_pct = 0.02
-landowner_legal_fees = 7500
+promoter_share = 0.20               # published 15-25% of net proceeds; 20% midpoint
+split_basis = "net_proceeds"
+sale_cost_pct = 0.02                # U; Q
+landowner_legal_fees = 7500         # U: unquoted allowance
+priority_return_pct = 0.0           # AC proposal (e.g. 0.15); market practice unconfirmed
+landowner_minimum = 0
 
 [planning]
-application_cost = 45000
-p_consent_first = 0.55
+application_cost = 45000            # U; Q: get written fee quotes (statutory fee alone ~28.6k for 35 homes)
+p_consent_first = 0.55              # U: unvalidated
 appeal_on_refusal = true
-appeal_cost = 40000
-p_appeal_success = 0.45
+appeal_cost = 40000                 # U
+p_appeal_success = 0.45             # U: unvalidated
 years_to_sale = 4.0
 extra_years_if_appeal = 1.5

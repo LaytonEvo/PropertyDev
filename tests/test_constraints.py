@@ -33,7 +33,7 @@ def test_severity_mapping_and_buffer_downgrade():
     hits = c.lookup_constraints(c.site_from_point(51, -1.5, 2), "residential",
                                 client=FakeClient(on_site, nearby))
     by_label = {h.label: h for h in hits}
-    assert by_label["Flood Zone 2"].severity == "moderate"
+    assert by_label["Flood Zone 2"].severity == "major"  # needs a site FRA (AC, s7)
     assert by_label["SSSI"].severity == "moderate" and by_label["SSSI"].within_buffer_only
     assert "Flood Zone 3" not in by_label  # adjacent flood zone ignored
     assert by_label["Local planning authority"].name == "Test Valley"
